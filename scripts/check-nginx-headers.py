@@ -16,9 +16,13 @@ STYLE_RE = re.compile(rb"<style\b([^>]*)>(.*?)</style>", re.I | re.S)
 SRC_RE = re.compile(rb"""<script\b[^>]*\ssrc=["']([^"']+)["']""", re.I)
 
 
-def fetch(url: str) -> tuple[str, str, bytes]:
+def fetch(url: str, curl_args: list[str] | None = None) -> tuple[str, str, bytes]:
+    command = ["curl", "-sS", "-D", str(HEADER_FILE), "-o", str(BODY_FILE), "-w", "%{http_code}"]
+    if curl_args:
+        command.extend(curl_args)
+    command.append(url)
     result = subprocess.run(
-        ["curl", "-sS", "-D", str(HEADER_FILE), "-o", str(BODY_FILE), "-w", "%{http_code}", url],
+        command,
         capture_output=True,
         text=True,
     )
@@ -146,18 +150,25 @@ def check_document(base: str, path: str, problems: list[str]) -> None:
         problems.append("theme toggle and copy button script is not served from this origin")
 
 
-def check_status(base: str, path: str, expected: str, problems: list[str], absent: bytes | None = None, present: bytes | None = None) -> None:
-    code, header_text, body = fetch(base.rstrip("/") + path)
+def check_status(
+    base: str,
+    path: str,
+    expected: str,
+    problems: list[str],
+    absent: bytes | None = None,
+    present: bytes | None = None,
+    curl_args: list[str] | None = None,
+) -> None:
+    code, header_text, body = fetch(base.rstrip("/") + path, curl_args)
     if code != expected:
         problems.append(f"{path} returned {code}")
     if absent is not None and absent in body:
         problems.append(f"{path} returned planted content")
     if present is not None and present not in body:
         problems.append(f"{path} did not return the expected body")
-    if expected == "200":
-        headers = header_map(header_text)
-        parsed = directives(headers.get("content-security-policy", ""))
-        check_headers(path, headers, parsed, body, problems)
+    headers = header_map(header_text)
+    parsed = directives(headers.get("content-security-policy", ""))
+    check_headers(path, headers, parsed, body, problems)
 
 
 def main() -> int:
@@ -173,6 +184,7 @@ def main() -> int:
     check_status(base, "/.secret-file", "404", problems, absent=b"dotfile-secret")
     check_status(base, "/listing-test/.hidden", "404", problems, absent=b"dotfile-hidden")
     check_status(base, "/.well-known/acme-test", "200", problems, present=b"well-known-ok")
+    check_status(base, "/", "400", problems, curl_args=["-H", "Content-Length: nope"])
     if problems:
         print("\n".join(problems), file=sys.stderr)
         return 1
