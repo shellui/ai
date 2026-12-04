@@ -146,14 +146,33 @@ def check_document(base: str, path: str, problems: list[str]) -> None:
         problems.append("theme toggle and copy button script is not served from this origin")
 
 
+def check_status(base: str, path: str, expected: str, problems: list[str], absent: bytes | None = None, present: bytes | None = None) -> None:
+    code, header_text, body = fetch(base.rstrip("/") + path)
+    if code != expected:
+        problems.append(f"{path} returned {code}")
+    if absent is not None and absent in body:
+        problems.append(f"{path} returned planted content")
+    if present is not None and present not in body:
+        problems.append(f"{path} did not return the expected body")
+    if expected == "200":
+        headers = header_map(header_text)
+        parsed = directives(headers.get("content-security-policy", ""))
+        check_headers(path, headers, parsed, body, problems)
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         raise SystemExit("usage: check-nginx-headers.py http://127.0.0.1:8080")
     base = sys.argv[1]
     wait_for_health(base)
     problems: list[str] = []
+    check_status(base, "/health", "200", problems, present=b"ok")
     check_document(base, "/", problems)
     check_document(base, "/404.html", problems)
+    check_status(base, "/no-such-shellui-path", "404", problems)
+    check_status(base, "/.secret-file", "404", problems, absent=b"dotfile-secret")
+    check_status(base, "/listing-test/.hidden", "404", problems, absent=b"dotfile-hidden")
+    check_status(base, "/.well-known/acme-test", "200", problems, present=b"well-known-ok")
     if problems:
         print("\n".join(problems), file=sys.stderr)
         return 1

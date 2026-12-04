@@ -20,7 +20,6 @@ INSTALLER_RE = re.compile(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.]+)?$")
 PIN_RE = re.compile(r"(?:[0-9a-f]{40}|v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.]+)?)$")
 USES_RE = re.compile(r"^\s*(?:-\s*)?uses:\s*(\S+)")
 SHA_REF_RE = re.compile(r"^.+@[0-9a-f]{40}$")
-WRITE_RE = re.compile(r"^(pages|id-token):\s*write\s*(#.*)?$")
 DATA_COPY_RE = re.compile(
     r'(data-copy="npx skills@\d+\.\d+\.\d+ add shellui/skills[^"]*)(")'
 )
@@ -88,8 +87,10 @@ def write_outside_deploy(text: str) -> list[str]:
             continue
         if in_jobs and indent == 2 and key.endswith(":") and not key.startswith("-"):
             current_job = key[:-1].strip()
-        if WRITE_RE.match(key) and current_job != "deploy":
-            problems.append(f"line {number}: {key.split(':')[0]}: write is outside the deploy job")
+        match = re.match(r"^(pages|id-token|attestations):\s*write\s*(#.*)?$", key)
+        allowed = {"deploy": {"pages", "id-token"}, "publish": {"id-token", "attestations"}}
+        if match and match.group(1) not in allowed.get(current_job or "", set()):
+            problems.append(f"line {number}: {match.group(1)}: write is outside its job")
     return problems
 
 
@@ -201,6 +202,15 @@ def self_test() -> list[str]:
     )
     check(write_outside_deploy(outside) != [], "pages: write outside deploy should fail")
     check(write_outside_deploy(inside) == [], "pages: write on deploy should pass")
+    publish_ok = (
+        "jobs:\n  publish:\n    permissions:\n      contents: read\n"
+        "      id-token: write\n      attestations: write\n"
+    )
+    check(write_outside_deploy(publish_ok) == [], "publish provenance permissions should pass")
+    check(
+        write_outside_deploy("jobs:\n  publish:\n    permissions:\n      pages: write\n") != [],
+        "pages: write on publish should fail",
+    )
 
     skills_sha = "5e3612ac292080c8ed5449f770c0b30eb46db9bb"
     project = f"npx skills@1.9.0 add shellui/skills@{skills_sha} --skill shellui"
@@ -394,7 +404,10 @@ def check_tree() -> list[str]:
 def main() -> int:
     problems = self_test()
     problems.extend(check_workflows())
-    problems.extend(check_tree())
+    # Image and publish jobs check out the repo and run this before a site build.
+    # The build job creates _site first, so the page check still runs there.
+    if (ROOT / "_site/index.html").is_file():
+        problems.extend(check_tree())
     if problems:
         print("\n".join(problems), file=sys.stderr)
         return 1

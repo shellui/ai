@@ -39,12 +39,14 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: python3 scripts/check-supply.py
       - name: Build image
         run: docker build -t shellui-ai:ci .
       - name: Smoke test
         run: |
           set -euo pipefail
           docker run -d --name shellui-ai -p 8080:8080 shellui-ai:ci
+          docker exec -u 0 shellui-ai sh -c 'mkdir -p /usr/share/nginx/html/listing-test /usr/share/nginx/html/.well-known && printf %s dotfile-secret > /usr/share/nginx/html/.secret-file && printf %s dotfile-hidden > /usr/share/nginx/html/listing-test/.hidden && printf %s well-known-ok > /usr/share/nginx/html/.well-known/acme-test'
           python3 scripts/check-nginx-headers.py http://127.0.0.1:8080
           test "$(docker inspect -f '{{.Config.User}}' shellui-ai:ci)" = "101"
       - name: Container logs
