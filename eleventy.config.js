@@ -78,6 +78,48 @@ function rewriteContents(file, manifest) {
   if (content !== before) fs.writeFileSync(file, content);
 }
 
+function cspSourceHash(text) {
+  return createHash("sha256").update(text).digest("base64");
+}
+
+function inlineBlocks(html, tag) {
+  const re = new RegExp(`<${tag}\\b([^>]*)>([\\s\\S]*?)<\\/${tag}>`, "gi");
+  return [...html.matchAll(re)].map((match) => ({ attrs: match[1], body: match[2] }));
+}
+
+function writeCsp(outputDir) {
+  const scriptHashes = new Set();
+  const styleHashes = new Set();
+  let sawThemeBoot = false;
+  for (const file of walkFiles(outputDir)) {
+    if (!file.endsWith(".html")) continue;
+    const html = fs.readFileSync(file, "utf8");
+    for (const block of inlineBlocks(html, "script")) {
+      if (/(?:^|\s)src\s*=/i.test(block.attrs)) continue;
+      if (block.body.includes('localStorage.getItem("theme")')) sawThemeBoot = true;
+      scriptHashes.add(`'sha256-${cspSourceHash(block.body)}'`);
+    }
+    for (const block of inlineBlocks(html, "style")) {
+      styleHashes.add(`'sha256-${cspSourceHash(block.body)}'`);
+    }
+  }
+  if (!sawThemeBoot) throw new Error("theme boot script missing from the built HTML");
+  if (styleHashes.size === 0) throw new Error("inlined CSS missing from the built HTML");
+  const policy = [
+    "default-src 'self'",
+    `script-src 'self' ${[...scriptHashes].sort().join(" ")}`,
+    `style-src 'self' ${[...styleHashes].sort().join(" ")}`,
+    "img-src 'self' data:",
+    "base-uri 'self'",
+    "object-src 'none'",
+    "frame-ancestors 'none'",
+    "form-action 'none'",
+  ].join("; ");
+  const dest = path.join(root, "docker", "csp.conf");
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.writeFileSync(dest, `add_header Content-Security-Policy "${policy}" always;\n`);
+}
+
 function fingerprintAssets(outputDir) {
   const manifest = new Map();
   for (const file of walkFiles(outputDir)) {
@@ -130,6 +172,7 @@ export default function (eleventyConfig) {
     if (hashAssets) {
       fingerprintAssets(path.join(root, "_site"));
     }
+    writeCsp(path.join(root, "_site"));
   });
 
   return {

@@ -3,6 +3,7 @@
 node_modules/
 _site/
 .cache/
+docker/csp.conf
 src/assets/css/site.css
 node_modules/
 _site/

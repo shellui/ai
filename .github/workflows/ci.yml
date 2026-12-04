@@ -32,3 +32,21 @@ jobs:
           if grep -q 'rel="canonical" href="https://shellui.com' _site/index.html; then exit 1; fi
           if grep -q '"@type": "Organization"' _site/index.html; then exit 1; fi
           python3 scripts/check-mcp-urls.py
+
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Build image
+        run: docker build -t shellui-ai:ci .
+      - name: Smoke test
+        run: |
+          set -euo pipefail
+          docker run -d --name shellui-ai -p 8080:8080 shellui-ai:ci
+          python3 scripts/check-nginx-headers.py http://127.0.0.1:8080
+          test "$(docker inspect -f '{{.Config.User}}' shellui-ai:ci)" = "101"
+      - name: Container logs
+        if: always()
+        run: docker logs shellui-ai || true

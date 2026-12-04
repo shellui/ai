@@ -1,5 +1,7 @@
 name: Deploy to GitHub Pages
 
+# Stays until DNS for shellui.ai points at the nginx image.
+
 on:
   push:
     branches: [main]
