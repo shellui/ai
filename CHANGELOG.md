@@ -21,6 +21,14 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 See for sample https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
+## [0.3.2] - 2026-12-04
+
+### 🔒 Security
+
+- Skills install pins `shellui/skills` to commit `5e3612ac292080c8ed5449f770c0b30eb46db9bb`.
+- GitHub Actions are pinned to commit SHAs. CI reads repository contents. Pages publish permissions stay on the deploy job.
+- CI rejects `--yes`, and the tokens `-y` and `--all`, in the agent instructions, the page sources, and the built HTML.
+
 ## [0.3.1] - 2026-11-27
 
 ### 🚨 Changed
