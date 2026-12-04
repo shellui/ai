@@ -24,11 +24,14 @@ WRITE_RE = re.compile(r"^(pages|id-token):\s*write\s*(#.*)?$")
 DATA_COPY_RE = re.compile(
     r'(data-copy="npx skills@\d+\.\d+\.\d+ add shellui/skills[^"]*)(")'
 )
-# Token edges are whitespace, quotes, HTML delimiters, or a following semicolon.
-# A short cluster that contains y (-y, -gy, -yg) is the same yes flag. skill-y is not.
+# Edges are whitespace, start or end, quotes, HTML delimiters, a semicolon,
+# or a quote or bracket entity. A short cluster containing y is the yes flag.
+ENTITY_RE = r"&(?:quot|apos|lt|gt|#0*34|#0*39|#0*60|#0*62|#x0*22|#x0*27|#x0*3c|#x0*3e);"
 FLAG_RE = re.compile(
-    r"(?:^|(?<=[\s\"'`<>]))(?:--all|-[A-Za-z]*y[A-Za-z]*)(?=$|[\s\"'`<>;])"
+    r"(?:^|(?<=[\s\"'`<>;]))(?:--all|-[A-Za-z]*y[A-Za-z]*)(?=$|[\s\"'`<>;]|" + ENTITY_RE + r")",
+    re.IGNORECASE,
 )
+CODE_RE = re.compile(r"(<code[^>]*>npx skills@[^<]*--skill shellui)(</code>)")
 
 
 def strip_inline_comment(line: str) -> str:
@@ -170,6 +173,13 @@ def with_flag_on_data_copy(text: str, flag: str) -> str:
     return updated
 
 
+def with_flag_in_code(text: str, flag: str) -> str:
+    updated, count = CODE_RE.subn(rf"\1 {flag}\2", text, count=1)
+    if count != 1:
+        raise RuntimeError("skills code fixture did not match")
+    return updated
+
+
 def self_test() -> list[str]:
     problems = []
 
@@ -267,7 +277,18 @@ def self_test() -> list[str]:
         == [],
         "skill-y should pass",
     )
-    for sample in ("'-y'", "-y;", "`--all`", "<code>cmd -y</code>", '"--all"', " -gy ", " -yg "):
+    for sample in (
+        "'-y'",
+        "-y;",
+        "`--all`",
+        "<code>cmd -y</code>",
+        '"--all"',
+        " -gy ",
+        " -yg ",
+        "&quot;-y&quot;",
+        "-y&lt;/code&gt;",
+        "&#34;--all&#34;",
+    ):
         check(FLAG_RE.search(sample) is not None, f"token edge should catch {sample}")
     copied = with_flag_on_data_copy(index, "-y")
     code = re.search(r"<code[^>]*>npx skills@[^<]*</code>", copied)
@@ -283,6 +304,34 @@ def self_test() -> list[str]:
         )
         == ["src/index.njk"],
         "a -y only on data-copy should fail",
+    )
+    coded = with_flag_in_code(index, "-y")
+    skills_copy = re.search(r'data-copy="npx skills@[^"]*"', coded)
+    check(skills_copy is not None and "-y" not in skills_copy.group(0), "code -y fixture should leave data-copy clean")
+    check(
+        yes_hits(
+            {
+                "src/_includes/agent-instructions.txt": hidden_text,
+                "src/index.njk": coded,
+                "src/llms.txt.njk": llms,
+                "_site/index.html": "<html></html>",
+            }
+        )
+        == ["src/index.njk"],
+        "a -y only inside code should fail",
+    )
+    quoted_all = with_flag_on_data_copy(index, "--all")
+    check(
+        yes_hits(
+            {
+                "src/_includes/agent-instructions.txt": hidden_text,
+                "src/index.njk": quoted_all,
+                "src/llms.txt.njk": llms,
+                "_site/index.html": "<html></html>",
+            }
+        )
+        == ["src/index.njk"],
+        "--all before a quote should fail",
     )
     global_gy = hidden_text.replace(" --skill shellui -g\n", " --skill shellui -gy\n", 1)
     check(global_gy != hidden_text, "hidden instructions have a global skills command")
