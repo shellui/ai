@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CI checks for pinned Actions, the skills install ref, and --yes."""
+"""CI checks for pinned Actions, the skills install ref, and unattended flags."""
 
 import re
 import sys
@@ -24,6 +24,8 @@ WRITE_RE = re.compile(r"^(pages|id-token):\s*write\s*(#.*)?$")
 DATA_COPY_RE = re.compile(
     r'(data-copy="npx skills@\d+\.\d+\.\d+ add shellui/skills[^"]*)(")'
 )
+# -y and --all are whole tokens. A raw substring would match skill-y.
+FLAG_RE = re.compile(r"(?<!\S)(?:-y|--all)(?!\S)")
 
 
 def strip_inline_comment(line: str) -> str:
@@ -148,7 +150,14 @@ def skill_problems(hidden: str, page: str, html: str) -> list[str]:
 
 
 def yes_hits(files: dict[str, str]) -> list[str]:
-    return [path for path in YES_FILES if path in files and "--yes" in files[path]]
+    hits = []
+    for path in YES_FILES:
+        text = files.get(path)
+        if text is None:
+            continue
+        if "--yes" in text or FLAG_RE.search(text):
+            hits.append(path)
+    return hits
 
 
 def with_yes_on_data_copy(text: str) -> str:
@@ -224,6 +233,36 @@ def self_test() -> list[str]:
         == [],
         "current page sources should pass the --yes check",
     )
+    needle = "--skill shellui\n"
+    check(needle in hidden_text, "hidden instructions have a skills command")
+    for flag in ("-y", "--all"):
+        flagged = hidden_text.replace(needle, f"--skill shellui {flag}\n", 1)
+        check(
+            yes_hits(
+                {
+                    "src/_includes/agent-instructions.txt": flagged,
+                    "src/index.njk": index,
+                    "src/llms.txt.njk": llms,
+                    "_site/index.html": "<html></html>",
+                }
+            )
+            == ["src/_includes/agent-instructions.txt"],
+            f"{flag} should fail",
+        )
+    skill_y = "The skill-y name is not a flag.\n"
+    check(FLAG_RE.search("skill-y") is None, "skill-y is not the -y flag")
+    check(
+        yes_hits(
+            {
+                "src/_includes/agent-instructions.txt": skill_y,
+                "src/index.njk": skill_y,
+                "src/llms.txt.njk": skill_y,
+                "_site/index.html": skill_y,
+            }
+        )
+        == [],
+        "skill-y should pass",
+    )
     return problems
 
 
@@ -257,7 +296,7 @@ def check_tree() -> list[str]:
     if problems:
         return problems
     for relative in yes_hits(files):
-        problems.append(f"--yes in {relative}")
+        problems.append(f"unattended install flag in {relative}")
     problems.extend(
         skill_problems(
             files["src/_includes/agent-instructions.txt"],
