@@ -16,7 +16,20 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes the static site. Every push to `main` deploys it to GitHub Pages on the `shellui.ai` domain.
+`npm run build` writes the static site. A push to `main` still deploys GitHub Pages for shellui.ai. A release publishes the nginx image below.
+
+## Production image
+
+The nginx image serves the built site on port 8080. A GitHub release publishes `shellui/ai` to Docker Hub. shellui.ai keeps using GitHub Pages until DNS moves.
+
+Build and run the image:
+
+```bash
+docker build -t shellui-ai .
+docker run --rm -p 8080:8080 shellui-ai
+```
+
+`http://127.0.0.1:8080/health` returns `ok`.
 
 ## Documentation
 

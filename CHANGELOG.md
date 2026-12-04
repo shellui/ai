@@ -21,6 +21,17 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 See for sample https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
+## [0.4.0] - 2026-12-04
+
+### 🔒 Security
+
+- The production image serves the site with nginx. Responses send Content-Security-Policy (`script-src 'self'` plus hashes, `frame-ancestors 'none'`), `nosniff`, `Referrer-Policy`, `Permissions-Policy`, and HSTS without preload.
+- `/health` returns 200.
+
+### ✨ Feature
+
+- A GitHub release publishes `shellui/ai` to Docker Hub. A push to `main` still deploys GitHub Pages.
+
 ## [0.3.2] - 2026-12-04
 
 ### 🔒 Security
