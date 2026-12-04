@@ -14,7 +14,7 @@ YES_FILES = [
     "_site/index.html",
 ]
 INSTALL_RE = re.compile(
-    r"npx skills(?:@(?P<installer>\S+))? add (?P<spec>\S+) --skill shellui(?P<global> -g)?"
+    r"npx skills(?:@(?P<installer>\S+))? add (?P<spec>\S+) --skill shellui(?P<global> -g(?![A-Za-z]))?"
 )
 INSTALLER_RE = re.compile(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.]+)?$")
 PIN_RE = re.compile(r"(?:[0-9a-f]{40}|v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.]+)?)$")
@@ -24,8 +24,11 @@ WRITE_RE = re.compile(r"^(pages|id-token):\s*write\s*(#.*)?$")
 DATA_COPY_RE = re.compile(
     r'(data-copy="npx skills@\d+\.\d+\.\d+ add shellui/skills[^"]*)(")'
 )
-# -y and --all are whole tokens. A raw substring would match skill-y.
-FLAG_RE = re.compile(r"(?<!\S)(?:-y|--all)(?!\S)")
+# Token edges are whitespace, quotes, HTML delimiters, or a following semicolon.
+# A short cluster that contains y (-y, -gy, -yg) is the same yes flag. skill-y is not.
+FLAG_RE = re.compile(
+    r"(?:^|(?<=[\s\"'`<>]))(?:--all|-[A-Za-z]*y[A-Za-z]*)(?=$|[\s\"'`<>;])"
+)
 
 
 def strip_inline_comment(line: str) -> str:
@@ -160,8 +163,8 @@ def yes_hits(files: dict[str, str]) -> list[str]:
     return hits
 
 
-def with_yes_on_data_copy(text: str) -> str:
-    updated, count = DATA_COPY_RE.subn(r"\1 --yes\2", text, count=1)
+def with_flag_on_data_copy(text: str, flag: str) -> str:
+    updated, count = DATA_COPY_RE.subn(rf"\1 {flag}\2", text, count=1)
     if count != 1:
         raise RuntimeError("skills data-copy fixture did not match")
     return updated
@@ -205,7 +208,7 @@ def self_test() -> list[str]:
     hidden_text = (ROOT / "src/_includes/agent-instructions.txt").read_text()
     llms = (ROOT / "src/llms.txt.njk").read_text()
     try:
-        mutated = with_yes_on_data_copy(index)
+        mutated = with_flag_on_data_copy(index, "--yes")
     except RuntimeError as exc:
         check(False, str(exc))
         return problems
@@ -251,6 +254,7 @@ def self_test() -> list[str]:
         )
     skill_y = "The skill-y name is not a flag.\n"
     check(FLAG_RE.search("skill-y") is None, "skill-y is not the -y flag")
+    check(FLAG_RE.search("--all-skills") is None, "--all-skills is not --all")
     check(
         yes_hits(
             {
@@ -262,6 +266,37 @@ def self_test() -> list[str]:
         )
         == [],
         "skill-y should pass",
+    )
+    for sample in ("'-y'", "-y;", "`--all`", "<code>cmd -y</code>", '"--all"', " -gy ", " -yg "):
+        check(FLAG_RE.search(sample) is not None, f"token edge should catch {sample}")
+    copied = with_flag_on_data_copy(index, "-y")
+    code = re.search(r"<code[^>]*>npx skills@[^<]*</code>", copied)
+    check(code is not None and "-y" not in code.group(0), "data-copy -y fixture should leave the code text clean")
+    check(
+        yes_hits(
+            {
+                "src/_includes/agent-instructions.txt": hidden_text,
+                "src/index.njk": copied,
+                "src/llms.txt.njk": llms,
+                "_site/index.html": "<html></html>",
+            }
+        )
+        == ["src/index.njk"],
+        "a -y only on data-copy should fail",
+    )
+    global_gy = hidden_text.replace(" --skill shellui -g\n", " --skill shellui -gy\n", 1)
+    check(global_gy != hidden_text, "hidden instructions have a global skills command")
+    check(
+        yes_hits(
+            {
+                "src/_includes/agent-instructions.txt": global_gy,
+                "src/index.njk": index,
+                "src/llms.txt.njk": llms,
+                "_site/index.html": "<html></html>",
+            }
+        )
+        == ["src/_includes/agent-instructions.txt"],
+        "-gy on the global command should fail",
     )
     return problems
 
