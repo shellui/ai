@@ -19,6 +19,7 @@ jobs:
       contents: read
       id-token: write
       attestations: write
+      actions: write # cache-to type=gha, this job only
     steps:
       - name: Check Docker Hub secrets
         env:
