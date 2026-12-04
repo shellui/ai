@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 See for sample https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
+## [0.4.1] - 2026-12-04
+
+### 🐛 Bug Fixes
+
+- The image build runs the static site build on the runner's own platform, so the multi-arch publish no longer hangs building the arm64 image under emulation. The 0.4.0 image was never published.
+
 ## [0.4.0] - 2026-12-04
 
 ### 🔒 Security
