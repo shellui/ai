@@ -8,11 +8,11 @@ Complete the setup steps below, from Install Shellui skills to Start the shell. 
 
 Project (recommended):
 
-npx skills@1.9.0 add shellui/skills --skill shellui
+npx skills@1.9.0 add shellui/skills@5e3612ac292080c8ed5449f770c0b30eb46db9bb --skill shellui
 
 Or globally:
 
-npx skills@1.9.0 add shellui/skills --skill shellui -g
+npx skills@1.9.0 add shellui/skills@5e3612ac292080c8ed5449f770c0b30eb46db9bb --skill shellui -g
 
 ---
 
