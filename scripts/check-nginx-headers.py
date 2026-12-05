@@ -184,6 +184,10 @@ def main() -> int:
     check_status(base, "/.secret-file", "404", problems, absent=b"dotfile-secret")
     check_status(base, "/listing-test/.hidden", "404", problems, absent=b"dotfile-hidden")
     check_status(base, "/.well-known/acme-test", "200", problems, present=b"well-known-ok")
+    code, header_text, _ = fetch(base.rstrip("/") + "/listing-test")
+    location = header_map(header_text).get("location")
+    if code != "301" or location != "/listing-test/":
+        problems.append(f"/listing-test redirect is {code} {location}")
     check_status(base, "/", "400", problems, curl_args=["-H", "Content-Length: nope"])
     if problems:
         print("\n".join(problems), file=sys.stderr)
