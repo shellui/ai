@@ -171,6 +171,86 @@ def check_status(
     check_headers(path, headers, parsed, body, problems)
 
 
+
+def check_cache(path: str, headers: dict[str, str], expected: str, problems: list[str]) -> None:
+    value = headers.get("cache-control", "")
+    if value.lower() != expected.lower():
+        problems.append(f"{path} Cache-Control is {value!r}, expected {expected!r}")
+    if "etag" not in headers:
+        problems.append(f"{path} missing ETag")
+
+
+def check_caching(base: str, problems: list[str]) -> None:
+    code, header_text, body = fetch(base.rstrip("/") + "/")
+    if code != "200":
+        problems.append(f"/ returned {code} while checking cache headers")
+        return
+    check_cache("/", header_map(header_text), "no-cache", problems)
+
+    raw_code, raw_headers, _ = fetch(base.rstrip("/") + "/", ["-H", "Accept-Encoding: gzip"])
+    if raw_code != "200" or "gzip" not in header_map(raw_headers).get("content-encoding", "").lower():
+        problems.append(
+            f"/ Content-Encoding is {header_map(raw_headers).get('content-encoding', 'missing')!r}"
+        )
+
+    for path in ("/robots.txt", "/llms.txt", "/sitemap.xml"):
+        code, header_text, _ = fetch(base.rstrip("/") + path)
+        if code != "200":
+            problems.append(f"{path} returned {code}")
+            continue
+        check_cache(path, header_map(header_text), "no-cache", problems)
+
+    for path in ("/favicon.ico", "/apple-touch-icon.png"):
+        code, header_text, _ = fetch(base.rstrip("/") + path)
+        if code != "200":
+            problems.append(f"{path} returned {code}")
+            continue
+        check_cache(
+            path,
+            header_map(header_text),
+            "public, max-age=86400, stale-while-revalidate=604800",
+            problems,
+        )
+
+    script = re.search(rb"src=[\"'](/assets/[^\"']+)[\"']", body)
+    if not script:
+        problems.append("homepage has no /assets/ script to check cache headers")
+    else:
+        path = script.group(1).decode()
+        code, header_text, _ = fetch(base.rstrip("/") + path)
+        if code != "200":
+            problems.append(f"{path} returned {code}")
+        else:
+            check_cache(
+                path,
+                header_map(header_text),
+                "public, max-age=31536000, immutable",
+                problems,
+            )
+
+    image = re.search(rb"(?:href|src)=[\"'](/img/[^\"']+)[\"']", body)
+    if not image:
+        problems.append("homepage has no /img/ file to check cache headers")
+    else:
+        path = image.group(1).decode()
+        code, header_text, _ = fetch(base.rstrip("/") + path)
+        if code != "200":
+            problems.append(f"{path} returned {code}")
+        else:
+            check_cache(
+                path,
+                header_map(header_text),
+                "public, max-age=31536000, immutable",
+                problems,
+            )
+
+    code, header_text, _ = fetch(base.rstrip("/") + "/no-such-shellui-path")
+    if code != "404":
+        problems.append(f"/no-such-shellui-path returned {code} while checking cache headers")
+    else:
+        check_cache("/no-such-shellui-path", header_map(header_text), "no-cache", problems)
+
+
 def main() -> int:
     if len(sys.argv) != 2:
         raise SystemExit("usage: check-nginx-headers.py http://127.0.0.1:8080")
@@ -180,6 +260,7 @@ def main() -> int:
     check_status(base, "/health", "200", problems, present=b"ok")
     check_document(base, "/", problems)
     check_document(base, "/404.html", problems)
+    check_caching(base, problems)
     check_status(base, "/no-such-shellui-path", "404", problems)
     check_status(base, "/.secret-file", "404", problems, absent=b"dotfile-secret")
     check_status(base, "/listing-test/.hidden", "404", problems, absent=b"dotfile-hidden")
