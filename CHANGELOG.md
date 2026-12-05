@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 See for sample https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
+## [Unreleased]
+
+### 🐛 Bug Fixes
+
+- Redirects from the image are relative, such as `/assets` to `/assets/`. Behind a TLS proxy they no longer point to `http` and port 8080.
+
 ## [0.4.1] - 2026-12-04
 
 ### 🐛 Bug Fixes
