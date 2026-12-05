@@ -27,6 +27,10 @@ See for sample https://raw.githubusercontent.com/favoloso/conventional-changelog
 
 - nginx caches hashed files under `/assets/` and `/img/` for one year as `immutable`. The unhashed root favicon files use `public, max-age=86400, stale-while-revalidate=604800`. HTML, `robots.txt`, `sitemap.xml`, `llms.txt`, and other entry points keep `no-cache` and ETag so deploys show up after a revalidation. Gzip now also covers `text/xml` and `application/xml`.
 
+### 🐛 Bug Fixes
+
+- Redirects from the image are relative, such as `/assets` to `/assets/`. Behind a TLS proxy they no longer point to `http` and port 8080.
+
 ## [0.4.1] - 2026-12-04
 
 ### 🐛 Bug Fixes
