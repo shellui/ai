@@ -23,6 +23,10 @@ See for sample https://raw.githubusercontent.com/favoloso/conventional-changelog
 
 ## [Unreleased]
 
+### 🔒 Security
+
+- The nginx access log omits the query string and the Referer header. IPv4 addresses are logged with 0 as the last octet, and IPv6 addresses keep the first 48 bits. The path and the user agent stop at 200 characters. `/health` is not logged. Set `SHELLUI_ACCESS_LOG_SYSLOG_ADDRESS` to a `host:port` UDP target to send the log to syslog. With that address set, syslog is the only access log. The syslog tag is `ai_site`. Without that address, the same log goes to stdout.
+
 ### 🗑 Removed
 
 - This change deletes the root `CNAME` file, the GitHub Pages Actions workflow, and the Eleventy `CNAME` passthrough.

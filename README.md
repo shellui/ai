@@ -29,7 +29,13 @@ docker build -t shellui-ai .
 docker run --rm -p 8080:8080 shellui-ai
 ```
 
-`http://127.0.0.1:8080/health` returns `ok`.
+`http://127.0.0.1:8080/health` returns `ok`. That path is not written to the access log.
+
+The access log is one JSON line per request. It keeps the host, method, path, status, response size, duration, protocol, and user agent. The path has no query string, and the path and the user agent each stop at 200 characters. The log does not include the Referer header.
+
+An IPv4 address is logged with 0 as the last octet. An IPv6 address keeps the first 48 bits. Any other address is logged as `-`. The address comes from the last `X-Forwarded-For` entry.
+
+The log goes to stdout unless `SHELLUI_ACCESS_LOG_SYSLOG_ADDRESS` is a `host:port` UDP syslog listener. With that address set, syslog is the only access log. `SHELLUI_ACCESS_LOG_SYSLOG_TAG` is the syslog tag, and the image sets it to `ai_site`.
 
 ## Documentation
 
