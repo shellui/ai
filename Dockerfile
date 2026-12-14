@@ -15,13 +15,37 @@ RUN npm run build && rm -f _site/assets/*.map
 FROM nginxinc/nginx-unprivileged:1.31-alpine-slim@sha256:a8cb0f33d51fa107c96fd2bd3a71aaf564ec131e9d2bdf8700944f0ed8b170d7
 
 USER root
-RUN mkdir -p /etc/nginx/snippets && chown 101:101 /etc/nginx/snippets
+# The packaged access_log records the full client address, query string, and Referer,
+# and the image links that file to stdout. Replace it before conf.d is included.
+RUN if ! grep -q 'access_log[[:space:]]\+/var/log/nginx/access.log[[:space:]]\+main;' /etc/nginx/nginx.conf; then \
+      echo "unexpected access_log in /etc/nginx/nginx.conf" >&2; \
+      grep -n access_log /etc/nginx/nginx.conf >&2 || true; \
+      exit 1; \
+    fi \
+    && sed -i 's|access_log[[:space:]]\+/var/log/nginx/access.log[[:space:]]\+main;|access_log off;|' /etc/nginx/nginx.conf \
+    && if grep -q '/var/log/nginx/access.log' /etc/nginx/nginx.conf; then \
+      echo "default access log still present" >&2; \
+      exit 1; \
+    fi
+RUN mkdir -p /etc/nginx/snippets \
+    && chown 101:101 /etc/nginx/snippets \
+    && printf '%s\n' '# Replaced at start by 45-shellui-access-log.sh' > /tmp/shellui-access-log.conf \
+    && chown 101:101 /tmp/shellui-access-log.conf
+COPY docker/45-shellui-access-log.sh /docker-entrypoint.d/45-shellui-access-log.sh
+RUN chmod 755 /docker-entrypoint.d/45-shellui-access-log.sh
 USER 101
 
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /src/ai/docker/csp.conf /etc/nginx/snippets/csp.conf
 COPY --from=build /src/ai/_site /usr/share/nginx/html
+
+ENV SHELLUI_ACCESS_LOG_SYSLOG_TAG=ai_site
+
+# Redirect stdio to files. nginx -t opens the stderr error log, and that open
+# fails when stdio is a pipe.
+RUN nginx -t > /tmp/nginx-t.out 2> /tmp/nginx-t.err || { cat /tmp/nginx-t.err >&2; exit 1; } \
+    && rm -f /tmp/nginx-t.out /tmp/nginx-t.err
 
 EXPOSE 8080
 
