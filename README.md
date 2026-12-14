@@ -33,6 +33,8 @@ docker run --rm -p 8080:8080 shellui-ai
 
 The access log is one JSON line per request. It keeps the host, method, path, status, response size, duration, protocol, and user agent. The path has no query string, and the path and the user agent each stop at 200 characters. The log does not include the Referer header.
 
+An nginx error line can still include the request URI and the Referer. That happens when a request fails, or when syslog cannot be reached. The error line goes to stderr.
+
 An IPv4 address is logged with 0 as the last octet. An IPv6 address keeps the first 48 bits. Any other address is logged as `-`. The address comes from the last `X-Forwarded-For` entry.
 
 The log goes to stdout unless `SHELLUI_ACCESS_LOG_SYSLOG_ADDRESS` is a `host:port` UDP syslog listener. With that address set, syslog is the only access log. `SHELLUI_ACCESS_LOG_SYSLOG_TAG` is the syslog tag, and the image sets it to `ai_site`.
