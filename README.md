@@ -39,6 +39,8 @@ The log goes to stdout unless `SHELLUI_ACCESS_LOG_SYSLOG_ADDRESS` is a `host:por
 
 With that address set, nginx writes the error log to the same UDP target, tag `ai_site`, level `warn`. That log is not written to stderr. Without the address, the error log stays on stderr at level `crit`.
 
+An error line can still include the query string and the Referer. Its client field is the address of the proxy in front of the container.
+
 ## Documentation
 
 - [shellui.ai](https://shellui.ai), the published page
