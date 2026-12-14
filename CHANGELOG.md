@@ -21,6 +21,21 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 See for sample https://raw.githubusercontent.com/favoloso/conventional-changelog-emoji/master/CHANGELOG.md
 -->
 
+## [Unreleased]
+
+### 🗑 Removed
+
+- This change deletes the root `CNAME` file, the GitHub Pages Actions workflow, and the Eleventy `CNAME` passthrough.
+
+### 🚨 Changed
+
+- shellui.ai deploys as the `shellui/ai` Docker image. Coolify runs it on the virtual private server, and Caddy serves the site.
+- IndexNow pings from its own workflow on a push to `main`.
+
+### 📚 Documentation
+
+- The README describes the Docker image deploy to the virtual private server.
+
 ## [0.4.3] - 2026-12-05
 
 ### 🛠 Improvements

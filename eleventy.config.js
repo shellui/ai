@@ -147,7 +147,6 @@ export default function (eleventyConfig) {
   eleventyConfig.addWatchTarget("src/assets/js/");
 
   eleventyConfig.addPassthroughCopy({
-    CNAME: "CNAME",
     img: "img",
     "favicon.ico": "favicon.ico",
     "apple-touch-icon.png": "apple-touch-icon.png",
