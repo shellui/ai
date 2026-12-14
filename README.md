@@ -37,6 +37,10 @@ An IPv4 address is logged with 0 as the last octet. An IPv6 address keeps the fi
 
 The log goes to stdout unless `SHELLUI_ACCESS_LOG_SYSLOG_ADDRESS` is a `host:port` UDP syslog listener. With that address set, syslog is the only access log. `SHELLUI_ACCESS_LOG_SYSLOG_TAG` is the syslog tag, and the image sets it to `ai_site`.
 
+With that address set, nginx writes the error log to the same UDP target, tag `ai_site`, level `warn`. That log is not written to stderr. Without the address, the error log stays on stderr at level `crit`.
+
+An error line can still include the query string and the Referer. Its client field is the address of the proxy in front of the container.
+
 ## Documentation
 
 - [shellui.ai](https://shellui.ai), the published page

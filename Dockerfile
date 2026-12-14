@@ -26,11 +26,26 @@ RUN if ! grep -q 'access_log[[:space:]]\+/var/log/nginx/access.log[[:space:]]\+m
     && if grep -q '/var/log/nginx/access.log' /etc/nginx/nginx.conf; then \
       echo "default access log still present" >&2; \
       exit 1; \
+    fi \
+    && if ! grep -qE 'error_log[[:space:]]+/var/log/nginx/error\.log' /etc/nginx/nginx.conf; then \
+      echo "unexpected error_log in /etc/nginx/nginx.conf" >&2; \
+      grep -n error_log /etc/nginx/nginx.conf >&2 || true; \
+      exit 1; \
+    fi \
+    && sed -i -E 's|^[[:space:]]*error_log[[:space:]]+/var/log/nginx/error\.log[^;]*;|include /tmp/shellui-error-log.conf;|' /etc/nginx/nginx.conf \
+    && if ! grep -q 'include /tmp/shellui-error-log.conf;' /etc/nginx/nginx.conf; then \
+      echo "error_log was not replaced" >&2; \
+      exit 1; \
+    fi \
+    && if grep -q '/var/log/nginx/error.log' /etc/nginx/nginx.conf; then \
+      echo "default error log still present" >&2; \
+      exit 1; \
     fi
 RUN mkdir -p /etc/nginx/snippets \
     && chown 101:101 /etc/nginx/snippets \
     && printf '%s\n' '# Replaced at start by 45-shellui-access-log.sh' > /tmp/shellui-access-log.conf \
-    && chown 101:101 /tmp/shellui-access-log.conf
+    && printf '%s\n' 'error_log stderr crit;' > /tmp/shellui-error-log.conf \
+    && chown 101:101 /tmp/shellui-access-log.conf /tmp/shellui-error-log.conf
 COPY docker/45-shellui-access-log.sh /docker-entrypoint.d/45-shellui-access-log.sh
 RUN chmod 755 /docker-entrypoint.d/45-shellui-access-log.sh
 USER 101
@@ -42,8 +57,7 @@ COPY --from=build /src/ai/_site /usr/share/nginx/html
 
 ENV SHELLUI_ACCESS_LOG_SYSLOG_TAG=ai_site
 
-# Redirect stdio to files. nginx -t opens the stderr error log, and that open
-# fails when stdio is a pipe.
+# nginx -t writes its check to stderr. Keep that out of the build log unless it fails.
 RUN nginx -t > /tmp/nginx-t.out 2> /tmp/nginx-t.err || { cat /tmp/nginx-t.err >&2; exit 1; } \
     && rm -f /tmp/nginx-t.out /tmp/nginx-t.err
 
