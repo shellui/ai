@@ -24,7 +24,7 @@ jobs:
           grep -q 'data-agent-instructions' _site/index.html
           python3 scripts/check-supply.py
           grep -q 'npm install -g @shellui/cli@0.8.6' _site/index.html
-          grep -q 'shellui.ai' _site/CNAME
+          test ! -e _site/CNAME
           grep -q '<loc>https://shellui.ai/</loc>' _site/sitemap.xml
           grep -q 'Sitemap: https://shellui.ai/sitemap.xml' _site/robots.txt
           key=$(jq -r .indexNowKey src/_data/site.json); grep -qx "$key" "_site/$key.txt"

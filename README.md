@@ -16,11 +16,11 @@ npm install
 npm run dev
 ```
 
-`npm run build` writes the static site. A push to `main` still deploys GitHub Pages for shellui.ai. A release publishes the nginx image below.
+`npm run build` writes the static site. A release publishes the nginx image below.
 
 ## Production image
 
-The nginx image serves the built site on port 8080. A GitHub release publishes `shellui/ai` to Docker Hub. shellui.ai keeps using GitHub Pages until DNS moves.
+The nginx image serves the built site on port 8080. A GitHub release publishes `shellui/ai` to Docker Hub. Coolify deploys that image to the virtual private server (VPS), and Caddy serves shellui.ai.
 
 Build and run the image:
 
