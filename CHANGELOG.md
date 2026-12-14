@@ -26,6 +26,7 @@ See for sample https://raw.githubusercontent.com/favoloso/conventional-changelog
 ### 🔒 Security
 
 - The nginx access log omits the query string and the Referer header. IPv4 addresses are logged with 0 as the last octet, and IPv6 addresses keep the first 48 bits. The path and the user agent stop at 200 characters. `/health` is not logged. Set `SHELLUI_ACCESS_LOG_SYSLOG_ADDRESS` to a `host:port` UDP target to send the log to syslog. With that address set, syslog is the only access log. The syslog tag is `ai_site`. Without that address, the same log goes to stdout.
+- An nginx error line can still include the request URI and the Referer. That happens when a request fails, or when syslog cannot be reached. The error line goes to stderr.
 
 ### 🗑 Removed
 
